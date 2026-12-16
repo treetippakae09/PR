@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>น้องประกาศ · ห้องพักครู</title>
+  <meta name="theme-color" content="#4753e6">
+  <link rel="icon" type="image/svg+xml" href="img/megaphone.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <!-- ===== ล็อกอิน ===== -->
+    <section id="loginView" class="card login-box hidden">
+      <img class="mascot" src="img/megaphone.svg" alt="">
+      <h1>น้องประกาศ</h1>
+      <p style="margin:0;font-weight:700">ห้องพักครู 🧑‍🏫</p>
+      <p class="muted"><span data-school></span> · สำหรับคุณครูกรอกคะแนน</p>
+      <form id="loginForm">
+        <input id="pw" class="input" type="password" placeholder="รหัสผ่านครู" autocomplete="current-password" required>
+        <button class="btn pink big" id="loginBtn" type="submit">🔑 เข้าสู่ระบบ</button>
+      </form>
+      <p class="small" style="margin-top:16px"><a href="index.html">← กลับหน้าดูคะแนน</a></p>
+    </section>
+
+    <!-- ===== หน้าหลักครู ===== -->
+    <section id="appView" class="hidden">
+      <div class="topbar">
+        <a class="brand" href="teacher.html">
+          <img class="logo-img" src="img/megaphone.svg" alt="">
+          <span class="brand-name">น้องประกาศ<small>ห้องพักครู · <span data-school></span></small></span>
+        </a>
+        <span class="spacer"></span>
+        <a class="btn white sm" href="index.html" target="_blank">👀 หน้านักเรียน</a>
+        <button class="btn white sm" id="refreshBtn">🔄 โหลดใหม่</button>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="scores">✏️ กรอกคะแนน</button>
+        <button class="tab" data-tab="assessments">📝 รายการคะแนน</button>
+        <button class="tab" data-tab="students">👧 นักเรียน</button>
+        <button class="tab" data-tab="import">📥 นำเข้า Excel</button>
+        <button class="tab" data-tab="settings">⚙️ ตั้งค่า</button>
+      </nav>
+
+      <!-- กรอกคะแนน -->
+      <div class="panel" id="tab-scores">
+        <div class="card">
+          <div class="card-title"><span class="bubble">✏️</span> กรอกคะแนน</div>
+          <div class="grid-form">
+            <div class="field" style="grid-column: span 2"><label for="scAsm">รายการคะแนน</label><select id="scAsm" class="input"></select></div>
+            <div class="field"><label for="scClass">ห้องเรียน</label><select id="scClass" class="input"></select></div>
+          </div>
+          <div id="scArea" style="margin-top:18px"></div>
+        </div>
+      </div>
+
+      <!-- รายการคะแนน -->
+      <div class="panel hidden" id="tab-assessments">
+        <div class="card">
+          <div class="card-title"><span class="bubble">📝</span> <span id="asmFormTitle">สร้างรายการคะแนนใหม่</span></div>
+          <form id="asmForm">
+            <input type="hidden" id="asmId">
+            <div class="grid-form">
+              <div class="field"><label for="asmSubject">วิชา</label><input id="asmSubject" class="input" list="subjectList" placeholder="เช่น คณิตศาสตร์" required></div>
+              <div class="field"><label for="asmTitle">ชื่อรายการ</label><input id="asmTitle" class="input" placeholder="เช่น สอบกลางภาค" required></div>
+              <div class="field"><label for="asmMax">คะแนนเต็ม</label><input id="asmMax" class="input" type="number" min="0.01" step="any" placeholder="เช่น 20" required></div>
+            </div>
+            <div class="field" style="margin-top:14px">
+              <label>ใช้กับห้องเรียน (เลือกได้หลายห้อง/หลายชั้น)</label>
+              <div id="asmClasses"></div>
+            </div>
+            <div class="row" style="margin-top:14px">
+              <button class="btn mint" type="submit" id="asmSave">💾 บันทึกรายการ</button>
+              <button class="btn white hidden" type="button" id="asmCancel">ยกเลิกการแก้ไข</button>
+            </div>
+          </form>
+          <datalist id="subjectList"></datalist>
+        </div>
+        <div id="asmList"></div>
+      </div>
+
+      <!-- นักเรียน -->
+      <div class="panel hidden" id="tab-students">
+        <div class="card">
+          <div class="card-title"><span class="bubble">➕</span> <span id="stFormTitle">เพิ่มนักเรียนทีละคน</span></div>
+          <form id="stForm" class="grid-form">
+            <div class="field"><label for="stId">รหัสประจำตัว</label><input id="stId" class="input" required></div>
+            <div class="field" style="grid-column: span 2"><label for="stName">ชื่อ-สกุล</label><input id="stName" class="input" required></div>
+            <div class="field"><label for="stGrade">ชั้น</label><input id="stGrade" class="input" list="gradeList" placeholder="เช่น ป.4 / ม.1" required></div>
+            <div class="field"><label for="stRoom">ห้อง</label><input id="stRoom" class="input" placeholder="เช่น 1" required></div>
+            <div class="field"><label for="stNo">เลขที่</label><input id="stNo" class="input" inputmode="numeric"></div>
+            <div class="row"><button class="btn mint" id="stSave" type="submit">💾 บันทึก</button><button class="btn white hidden" type="button" id="stCancel">ยกเลิก</button></div>
+          </form>
+          <datalist id="gradeList"></datalist>
+
+          <details class="help" style="margin-top:18px">
+            <summary>📋 เพิ่มทีละหลายคน (คัดลอกจาก Excel / Google Sheet)</summary>
+            <div class="grid-form" style="margin-top:12px">
+              <div class="field"><label for="bulkGrade">ชั้น</label><input id="bulkGrade" class="input" list="gradeList" placeholder="เช่น ป.4"></div>
+              <div class="field"><label for="bulkRoom">ห้อง</label><input id="bulkRoom" class="input" placeholder="เช่น 1"></div>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <label for="bulkText">วางข้อมูล 1 คนต่อ 1 บรรทัด: <code>เลขที่ ⇥ รหัส ⇥ ชื่อ-สกุล</code> (หรือ <code>รหัส ⇥ ชื่อ-สกุล</code>)</label>
+              <textarea id="bulkText" class="input" placeholder="1	10001	ด.ช.กล้า ใจดี&#10;2	10002	ด.ญ.ขวัญใจ รักเรียน"></textarea>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn sky" id="bulkBtn" type="button">📥 เพิ่มทั้งหมด</button>
+              <span class="muted small" id="bulkInfo"></span>
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="row" style="margin-bottom:14px">
+            <div class="card-title" style="margin:0"><span class="bubble">👧</span> รายชื่อนักเรียน</div>
+            <span class="spacer"></span>
+            <select id="stFilter" class="input" style="width:auto"></select>
+            <input id="stSearch" class="input" style="width:200px" placeholder="🔎 ค้นหาชื่อ/รหัส">
+          </div>
+          <div id="stTable"></div>
+        </div>
+      </div>
+
+      <!-- นำเข้า Excel -->
+      <div class="panel hidden" id="tab-import">
+        <div class="card">
+          <div class="card-title"><span class="bubble">👧</span> นำเข้ารายชื่อนักเรียนจาก Excel</div>
+          <p class="muted small" style="margin-top:0">รองรับไฟล์ .xlsx .xls .csv · ต้องมีหัวตาราง เช่น <code>เลขที่</code> <code>รหัสประจำตัว</code> <code>ชื่อ-สกุล</code> <code>ชั้น</code> <code>ห้อง</code>
+            (หรือคอลัมน์เดียว <code>ชั้น/ห้อง</code> เช่น ป.4/1) · ถ้าไฟล์ไม่มีชั้น/ห้อง ให้กรอกในช่องด้านล่าง · รหัสที่มีอยู่แล้วจะถูกอัปเดต</p>
+          <button class="btn white sm" id="tplStudents" type="button">⬇️ ดาวน์โหลดแม่แบบรายชื่อ</button>
+          <label class="dropzone" id="dzStudents">
+            <input type="file" accept=".xlsx,.xls,.csv" hidden>
+            <span class="dz-ic">📄</span>
+            <b>ลากไฟล์ Excel มาวาง หรือคลิกเพื่อเลือกไฟล์</b>
+            <span class="small muted dz-name"></span>
+          </label>
+          <div class="grid-form" style="margin-top:14px">
+            <div class="field hidden" id="stSheetWrap"><label for="stSheet">ชีตในไฟล์</label><select id="stSheet" class="input"></select></div>
+            <div class="field"><label for="impGrade">ชั้น (ถ้าไฟล์ไม่มี)</label><input id="impGrade" class="input" list="gradeList" placeholder="เช่น ป.4"></div>
+            <div class="field"><label for="impRoom">ห้อง (ถ้าไฟล์ไม่มี)</label><input id="impRoom" class="input" placeholder="เช่น 1"></div>
+          </div>
+          <div id="impStudentsPreview"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="bubble">📊</span> นำเข้าคะแนนจาก Excel</div>
+          <p class="muted small" style="margin-top:0">ไฟล์ต้องมีคอลัมน์ <code>รหัสประจำตัว</code> และคอลัมน์คะแนนอย่างน้อย 1 คอลัมน์ (1 คอลัมน์ = 1 รายการคะแนน)
+            · ใส่คะแนนเต็มไว้ในหัวคอลัมน์ได้ เช่น <code>สอบกลางภาค (30)</code> · ช่องที่ว่างจะไม่ไปลบคะแนนเดิม</p>
+          <div class="row">
+            <select id="tplClass" class="input" style="width:auto"></select>
+            <button class="btn white sm" id="tplScores" type="button">⬇️ ดาวน์โหลดแม่แบบคะแนนของห้องนี้</button>
+          </div>
+          <label class="dropzone" id="dzScores">
+            <input type="file" accept=".xlsx,.xls,.csv" hidden>
+            <span class="dz-ic">📊</span>
+            <b>ลากไฟล์คะแนนมาวาง หรือคลิกเพื่อเลือกไฟล์</b>
+            <span class="small muted dz-name"></span>
+          </label>
+          <div class="grid-form hidden" id="scSheetWrap" style="margin-top:14px">
+            <div class="field"><label for="scSheet">ชีตในไฟล์</label><select id="scSheet" class="input"></select></div>
+          </div>
+          <div id="impScoresPreview"></div>
+        </div>
+      </div>
+
+      <!-- ตั้งค่า -->
+      <div class="panel hidden" id="tab-settings">
+        <div class="card" style="max-width:520px">
+          <div class="card-title"><span class="bubble">🔒</span> เปลี่ยนรหัสผ่านครู</div>
+          <form id="pwForm" style="display:flex;flex-direction:column;gap:10px">
+            <input id="pwOld" class="input" type="password" placeholder="รหัสผ่านเดิม" autocomplete="current-password" required>
+            <input id="pwNew" class="input" type="password" placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)" autocomplete="new-password" minlength="6" required>
+            <input id="pwNew2" class="input" type="password" placeholder="ยืนยันรหัสผ่านใหม่" autocomplete="new-password" required>
+            <div><button class="btn mint" type="submit">💾 เปลี่ยนรหัสผ่าน</button></div>
+          </form>
+        </div>
+        <div class="card" style="max-width:520px">
+          <div class="card-title"><span class="bubble">🚪</span> ออกจากระบบ</div>
+          <p class="muted">ควรออกจากระบบทุกครั้งเมื่อใช้เครื่องคอมพิวเตอร์ร่วมกับผู้อื่น</p>
+          <div class="row">
+            <button class="btn red" id="logoutBtn">ออกจากระบบ</button>
+            <button class="btn white hidden" id="demoResetBtn">🧪 ล้างข้อมูลทดลอง</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/api.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="js/teacher.js"></script>
+  <script src="js/import.js"></script>
+</body>
+</html>
