@@ -227,7 +227,7 @@ code { background: var(--c100); padding: 1px 6px; border-radius: 6px; font-size:
 .stat .n small { color: var(--c300); font-size: 1.1rem; }
 .stat .l { font-size: .88rem; color: var(--ink-soft); }
 
-.subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; margin-top: 28px; align-items: start; }
+.subjects { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 28px; align-items: start; }
 .subjects .card + .card { margin-top: 0; }
 .card.subject-card { padding: 0; overflow: hidden; animation: rise .45s both; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
@@ -237,10 +237,11 @@ code { background: var(--c100); padding: 1px 6px; border-radius: 6px; font-size:
 .subject-head .tot { margin-left: auto; text-align: right; flex: none; line-height: 1.1; }
 .subject-head .tot b { font-family: 'Mitr'; font-size: 1.7rem; }
 .subject-head .tot .small { color: var(--ink-soft); }
-.subject-body { padding: 6px 18px 14px; }
-.score-row { padding: 11px 0; border-bottom: 2px dashed var(--c100); }
+.subject-body { padding: 4px 22px 10px; }
+.score-row { display: grid; grid-template-columns: minmax(140px, 32%) 1fr 116px; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 2px dashed var(--c100); }
+.score-row .bar { margin-top: 0; }
+.score-row .v { text-align: right; }
 .score-row:last-child { border-bottom: 0; }
-.score-row .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .score-row .t { font-weight: 700; }
 .score-row .v { font-family: 'Mitr'; font-weight: 600; font-size: 1.15rem; white-space: nowrap; color: var(--c700); }
 .score-row .v small { color: var(--ink-soft); font-size: .82rem; font-weight: 400; }
@@ -317,6 +318,9 @@ td.act { white-space: nowrap; text-align: right; }
   position: sticky; bottom: 14px; margin-top: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
   background: #fff; border: var(--line); border-radius: 18px; padding: 10px 12px 10px 18px; box-shadow: var(--shadow);
 }
+.save-bar { flex-wrap: nowrap; }
+.save-bar #scStats { flex: 1; min-width: 0; }
+.save-bar .spacer { display: none; }
 .class-group { border: 2.5px dashed var(--c200); border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; background: var(--c50); }
 .class-group .gname { font-family: 'Mitr'; font-weight: 600; margin-right: 6px; }
 
@@ -340,7 +344,93 @@ details.help summary { cursor: pointer; font-weight: 700; color: var(--c700); }
 .sub-parts .sp { display: flex; justify-content: space-between; gap: 8px; font-size: .86rem; color: var(--ink-soft); }
 .sub-parts .sp b { color: var(--ink); font-family: 'Mitr'; font-weight: 500; }
 
+/* ----- วิชา ----- */
+.subj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; align-items: start; }
+.subj-grid .card + .card { margin-top: 0; }
+button.subj-card { padding: 0; overflow: hidden; text-align: left; cursor: pointer; font: inherit; color: inherit; width: 100%; transition: transform .12s, box-shadow .12s; }
+button.subj-card:hover { transform: translateY(-3px); box-shadow: 0 9px 0 var(--ink); }
+button.subj-card:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--ink); }
+.subj-card-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: var(--line); }
+.subj-card-head .ic, .subj-banner .ic { display: grid; place-items: center; width: 50px; height: 50px; flex: none; font-size: 1.7rem; background: #fff; border: var(--line); border-radius: 15px; box-shadow: 0 3px 0 var(--ink); }
+.subj-card-head h3 { font-size: 1.2rem; line-height: 1.25; }
+.subj-card-body { padding: 14px 16px 16px; }
+.subj-open { margin-top: 10px; font-weight: 700; color: var(--c600); }
+.subj-banner { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--tint, var(--c100)); }
+.subj-banner h2 { font-size: 1.6rem; line-height: 1.2; }
+.item-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.item-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px 6px 6px;
+  background: var(--c50); border: 2.5px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink);
+}
+.item-pill .n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c600); color: #fff; font-weight: 700; font-size: .8rem; }
+.item-pill .t { font-weight: 700; }
+.item-pill .m { font-size: .82rem; color: var(--ink-soft); background: #fff; border-radius: 999px; padding: 0 8px; }
+.item-pill .mini { border: 0; background: transparent; cursor: pointer; padding: 2px 4px; border-radius: 8px; font-size: .85rem; }
+.item-pill .mini:hover { background: var(--c200); }
+.item-form { display: grid; grid-template-columns: 1fr 130px auto auto; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 2px dashed var(--c200); }
+.grid-table .nm { font-weight: 700; white-space: nowrap; }
+.grid-table td.center, .grid-table th.center { min-width: 104px; }
+@media (max-width: 640px) { .item-form { grid-template-columns: 1fr 100px; } .item-form .btn { grid-column: span 1; } }
+
+
+/* ----- งานค้าง + วิธีคิดคะแนน (หน้านักเรียน) ----- */
+.pending-card { margin-top: 22px; background: var(--c50); }
+.pend-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 0 3px 0 var(--ink); }
+.pend-item + .pend-item { margin-top: 10px; }
+.pi-ic { font-size: 1.4rem; width: 40px; height: 40px; display: grid; place-items: center; flex: none; background: var(--c100); border: 2px solid var(--ink); border-radius: 12px; }
+.pi-body { flex: 1; min-width: 0; }
+.pi-note { margin-top: 6px; padding: 8px 12px; background: var(--c50); border-left: 4px solid var(--c600); border-radius: 10px; font-weight: 600; }
+.miss { display: inline-block; font-size: .74rem; font-weight: 700; padding: 0 8px; border-radius: 999px; background: var(--c900); color: #fff; vertical-align: 1px; white-space: nowrap; }
+.calc-hint { display: inline-block; font-size: .74rem; font-weight: 700; padding: 0 8px; border-radius: 999px; border: 2px solid var(--c400); color: var(--c700); background: #fff; white-space: nowrap; }
+.score-detail { border-bottom: 2px dashed var(--c100); }
+.score-detail:last-child { border-bottom: 0; }
+.score-detail > summary { list-style: none; cursor: pointer; border-bottom: 0; }
+.score-detail > summary::-webkit-details-marker { display: none; }
+.score-detail:not([open]) > summary:hover .calc-hint { background: var(--c100); }
+.score-detail[open] > summary .calc-hint { background: var(--c600); color: #fff; border-color: var(--c600); }
+.calc-box { margin: 0 0 12px; padding: 12px 14px; background: var(--c50); border: 2px solid var(--c200); border-radius: 14px; }
+.calc-tasks { display: flex; flex-wrap: wrap; gap: 8px; }
+.calc-tasks .ct { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 12px; background: #fff; border: 2px solid var(--c300); border-radius: 999px; font-size: .9rem; }
+.calc-tasks .ct b { font-family: 'Mitr'; font-weight: 600; color: var(--c700); }
+.calc-tasks .ct small { color: var(--ink-soft); }
+.calc-tasks .ct.zero { border-color: var(--ink); background: var(--c100); }
+.calc-tasks .ct.zero b { color: var(--ink); }
+.calc-lines { margin-top: 10px; font-family: 'Mitr'; font-weight: 400; color: var(--ink); line-height: 1.7; }
+.calc-lines div:first-child { font-weight: 500; }
+
+/* ----- ฟอร์มคะแนนย่อย + ชิ้นงาน (หน้าครู) ----- */
+.item-editor { margin-top: 16px; padding-top: 16px; border-top: 2px dashed var(--c200); display: flex; flex-direction: column; gap: 12px; }
+.ie-title { font-family: 'Mitr'; font-weight: 500; }
+.ie-row { display: grid; grid-template-columns: 1.4fr 1.3fr .7fr; gap: 10px; }
+.tasks-box { padding: 14px; background: var(--c50); border: 2px solid var(--c200); border-radius: 16px; }
+.task-row { display: grid; grid-template-columns: 26px 1.2fr 90px 1.6fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.task-no { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c600); color: #fff; font-weight: 700; font-size: .8rem; }
+.task-row .mini, .pend-note .mini { border: 0; background: transparent; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+.task-row .mini:hover { background: var(--c200); }
+.formula { margin-top: 10px; padding: 8px 12px; background: #fff; border: 2px dashed var(--c400); border-radius: 12px; font-size: .92rem; }
+.input.locked { background: var(--c50); color: var(--ink-soft); }
+.score-input.zero { background: var(--c100); border-color: var(--ink); font-weight: 700; }
+.score-input.zero.dirty { background: var(--c200); }
+.grid-table th.grp { border-bottom: 2px solid var(--c300); }
+.grid-table th.sub { font-size: .85rem; }
+.grid-table th.calc-h, .grid-table td.calc-cell { background: var(--c50); font-family: 'Mitr'; font-weight: 500; color: var(--c700); }
+.pend-work { padding: 12px 14px; border: 2.5px solid var(--ink); border-radius: 16px; background: #fff; box-shadow: 0 3px 0 var(--ink); }
+.pend-work + .pend-work { margin-top: 12px; }
+.pw-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pend-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; background: var(--c50); border-left: 4px solid var(--c600); border-radius: 10px; }
+.pend-note > span { flex: 1; min-width: 180px; }
+.pend-note .pn-input { flex: 1; min-width: 200px; }
+.imp-group { margin-top: 10px; padding: 12px 14px; background: #fff; border: 2px solid var(--c300); border-radius: 14px; }
+@media (max-width: 720px) {
+  .ie-row { grid-template-columns: 1fr 1fr; }
+  .ie-row .field:first-child { grid-column: 1 / -1; }
+  .task-row { grid-template-columns: 26px 1fr 70px auto; }
+  .task-row .t-note { grid-column: 2 / -1; }
+}
+
 /* ----- นำเข้า Excel ----- */
+.imp-box { margin-bottom: 16px; padding: 16px; background: var(--c50); border: 2.5px dashed var(--c400); border-radius: 18px; }
+.imp-box .dropzone { background: #fff; }
 .dropzone {
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
   margin-top: 14px; padding: 26px 16px; border: 3px dashed var(--c300); border-radius: 20px;
@@ -376,6 +466,10 @@ details.help summary { cursor: pointer; font-weight: 700; color: var(--c700); }
   .id-card .ring { grid-column: 1 / -1; justify-self: center; }
   .avatar { width: 68px; height: 68px; font-size: 2.1rem; }
   .subjects { grid-template-columns: 1fr; }
+  .score-row { grid-template-columns: minmax(0, 1fr) 72px auto; gap: 10px; }
+  .score-row .t { font-size: .92rem; line-height: 1.3; }
+  .score-row .v { font-size: 1rem; }
+  .subject-body { padding: 4px 14px 8px; }
 }
 
 @media print {

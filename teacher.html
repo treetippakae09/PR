@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
   <main class="wrap">
@@ -40,53 +40,46 @@
       </div>
 
       <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="scores">✏️ กรอกคะแนน</button>
-        <button class="tab" data-tab="assessments">📝 รายการคะแนน</button>
+        <button class="tab active" data-tab="subjects">📚 วิชาและคะแนน</button>
         <button class="tab" data-tab="students">👧 นักเรียน</button>
         <button class="tab" data-tab="import">📥 นำเข้า Excel</button>
         <button class="tab" data-tab="settings">⚙️ ตั้งค่า</button>
       </nav>
 
-      <!-- กรอกคะแนน -->
-      <div class="panel" id="tab-scores">
-        <div class="card">
-          <div class="card-title"><span class="bubble">✏️</span> กรอกคะแนน</div>
-          <div class="grid-form">
-            <div class="field" style="grid-column: span 2"><label for="scAsm">รายการคะแนน</label><select id="scAsm" class="input"></select></div>
-            <div class="field"><label for="scClass">ห้องเรียน</label><select id="scClass" class="input"></select></div>
+      <!-- วิชาและคะแนน -->
+      <div class="panel" id="tab-subjects">
+        <!-- รายการวิชาทั้งหมด -->
+        <div id="subjListView">
+          <div class="row" style="margin-bottom:16px">
+            <h2 style="font-size:1.4rem">📚 วิชาของฉัน</h2>
+            <span class="spacer"></span>
+            <button class="btn pink" id="newSubjBtn" type="button">➕ สร้างวิชาใหม่</button>
           </div>
-          <div id="scArea" style="margin-top:18px"></div>
+          <div id="subjGrid" class="subj-grid"></div>
         </div>
-      </div>
 
-      <!-- รายการคะแนน -->
-      <div class="panel hidden" id="tab-assessments">
-        <div class="card">
-          <div class="card-title"><span class="bubble">📝</span> <span id="asmFormTitle">สร้างรายการคะแนนใหม่</span></div>
-          <form id="asmForm">
-            <input type="hidden" id="asmId">
-            <div class="grid-form">
-              <div class="field"><label for="asmSubject">วิชา</label><input id="asmSubject" class="input" list="subjectList" placeholder="เช่น คณิตศาสตร์" required></div>
-              <div class="field"><label for="asmTitle">ชื่อรายการ</label><input id="asmTitle" class="input" placeholder="เช่น สอบกลางภาค" required></div>
-              <div class="field"><label for="asmMax">คะแนนเต็ม <span id="asmMaxHint" class="muted small"></span></label><input id="asmMax" class="input" type="number" min="0.01" step="any" placeholder="เช่น 20" required></div>
-            </div>
-            <div class="field parts-box" style="margin-top:14px">
-              <label>🧩 รายการย่อย <span class="muted small">(ไม่บังคับ — เช่น สอบกลางภาค แบ่งเป็น ปรนัย / อัตนัย · ถ้ามี คะแนนเต็มจะรวมให้อัตโนมัติ)</span></label>
-              <div id="asmParts"></div>
-              <div><button type="button" class="btn sm white" id="addPart">➕ เพิ่มรายการย่อย</button></div>
-            </div>
-            <div class="field" style="margin-top:14px">
-              <label>ใช้กับห้องเรียน (เลือกได้หลายห้อง/หลายชั้น)</label>
-              <div id="asmClasses"></div>
-            </div>
-            <div class="row" style="margin-top:14px">
-              <button class="btn mint" type="submit" id="asmSave">💾 บันทึกรายการ</button>
-              <button class="btn white hidden" type="button" id="asmCancel">ยกเลิกการแก้ไข</button>
-            </div>
-          </form>
-          <datalist id="subjectList"></datalist>
+        <!-- ฟอร์มสร้าง/แก้ไขวิชา -->
+        <div id="subjFormView" class="hidden">
+          <div class="card" style="max-width:760px">
+            <div class="card-title"><span class="bubble">📚</span> <span id="sjFormTitle">สร้างวิชาใหม่</span></div>
+            <form id="sjForm">
+              <input type="hidden" id="sjId">
+              <div class="field"><label for="sjName">ชื่อวิชา</label><input id="sjName" class="input" list="subjectList" placeholder="เช่น คณิตศาสตร์ ค14101" required></div>
+              <div class="field" style="margin-top:14px">
+                <label>ห้องที่เรียนวิชานี้ (เลือกได้หลายห้อง/หลายชั้น)</label>
+                <div id="sjClasses"></div>
+              </div>
+              <div class="row" style="margin-top:16px">
+                <button class="btn mint" type="submit" id="sjSave">💾 บันทึกวิชา</button>
+                <button class="btn white" type="button" id="sjCancel">ยกเลิก</button>
+              </div>
+            </form>
+            <datalist id="subjectList"></datalist>
+          </div>
         </div>
-        <div id="asmList"></div>
+
+        <!-- หน้าวิชา: คะแนนย่อย + ตารางกรอกคะแนน -->
+        <div id="subjDetailView" class="hidden"></div>
       </div>
 
       <!-- นักเรียน -->
@@ -152,24 +145,9 @@
           <div id="impStudentsPreview"></div>
         </div>
 
-        <div class="card">
+        <div class="card" style="background:var(--c50)">
           <div class="card-title"><span class="bubble">📊</span> นำเข้าคะแนนจาก Excel</div>
-          <p class="muted small" style="margin-top:0">ไฟล์ต้องมีคอลัมน์ <code>รหัสประจำตัว</code> และคอลัมน์คะแนนอย่างน้อย 1 คอลัมน์ (1 คอลัมน์ = 1 รายการคะแนน)
-            · ใส่คะแนนเต็มไว้ในหัวคอลัมน์ได้ เช่น <code>สอบกลางภาค (30)</code> · รายการย่อยใช้ <code>สอบกลางภาค &gt; ปรนัย (20)</code> · ช่องที่ว่างจะไม่ไปลบคะแนนเดิม</p>
-          <div class="row">
-            <select id="tplClass" class="input" style="width:auto"></select>
-            <button class="btn white sm" id="tplScores" type="button">⬇️ ดาวน์โหลดแม่แบบคะแนนของห้องนี้</button>
-          </div>
-          <label class="dropzone" id="dzScores">
-            <input type="file" accept=".xlsx,.xls,.csv" hidden>
-            <span class="dz-ic">📊</span>
-            <b>ลากไฟล์คะแนนมาวาง หรือคลิกเพื่อเลือกไฟล์</b>
-            <span class="small muted dz-name"></span>
-          </label>
-          <div class="grid-form hidden" id="scSheetWrap" style="margin-top:14px">
-            <div class="field"><label for="scSheet">ชีตในไฟล์</label><select id="scSheet" class="input"></select></div>
-          </div>
-          <div id="impScoresPreview"></div>
+          <p class="muted" style="margin:0">ย้ายไปอยู่ในหน้าของแต่ละวิชาแล้ว — ไปที่แท็บ <b>📚 วิชาและคะแนน</b> → เปิดวิชา → กดปุ่ม <b>📊 นำเข้าจาก Excel</b> ตรงตารางกรอกคะแนน</p>
         </div>
       </div>
 
@@ -196,11 +174,11 @@
     </section>
   </main>
 
-  <script src="js/config.js"></script>
-  <script src="js/demo.js"></script>
-  <script src="js/api.js"></script>
+  <script src="js/config.js?v=7"></script>
+  <script src="js/demo.js?v=7"></script>
+  <script src="js/api.js?v=7"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="js/teacher.js"></script>
-  <script src="js/import.js"></script>
+  <script src="js/teacher.js?v=7"></script>
+  <script src="js/import.js?v=7"></script>
 </body>
 </html>

@@ -28,14 +28,17 @@
     }
   });
 
-  function render({ student, items }) {
-    // จัดกลุ่มตามวิชา (เรียงตามลำดับที่ครูสร้าง)
-    const groups = [];
-    const byName = {};
-    items.forEach(it => {
-      if (!byName[it.subject]) { byName[it.subject] = { subject: it.subject, items: [] }; groups.push(byName[it.subject]); }
-      byName[it.subject].items.push(it);
-    });
+  function render({ student, subjects }) {
+    // 1 วิชา = 1 การ์ด, ในวิชามีคะแนนย่อยหลายรายการ
+    const groups = (subjects || []).map(sj => ({ subject: sj.name, items: sj.items || [] }));
+    const items = groups.reduce((all, g) => all.concat(g.items), []);
+
+    const pending = [];
+    groups.forEach(g => g.items.forEach(it => {
+      const multi = it.method && it.method !== 'direct' && (it.tasks || []).length;
+      if (multi) it.tasks.forEach(t => { if (t.score === 0) pending.push({ subject: g.subject, item: it.title, title: t.title, max: t.max_score, note: t.note }); });
+      else if (it.score === 0) pending.push({ subject: g.subject, item: '', title: it.title, max: it.max_score, note: it.note });
+    }));
 
     const scored = items.filter(i => i.score !== null);
     const sumScore = scored.reduce((s, i) => s + i.score, 0);
@@ -63,10 +66,26 @@
 
       <div class="summary-strip">
         <div class="card stat"><div class="n">${groups.length}</div><div class="l">📚 วิชา</div></div>
-        <div class="card stat"><div class="n">${scored.length}<small class="muted">/${items.length}</small></div><div class="l">📝 รายการที่ได้คะแนนแล้ว</div></div>
+        <div class="card stat"><div class="n">${scored.length}<small class="muted">/${items.length}</small></div><div class="l">📝 คะแนนย่อยที่ได้แล้ว</div></div>
         <div class="card stat"><div class="n">${fmt(sumScore)}<small class="muted">/${fmt(sumMax)}</small></div><div class="l">⭐ คะแนนรวม</div></div>
-        <div class="card stat"><div class="n">${m.emoji}</div><div class="l">${m.text}</div></div>
+        <div class="card stat"><div class="n">${pending.length ? pending.length : '🎉'}</div><div class="l">📌 ${pending.length ? 'งานค้าง' : 'ไม่มีงานค้าง'}</div></div>
       </div>`;
+
+    if (pending.length) {
+      html += `
+      <div class="card pending-card">
+        <div class="card-title"><span class="bubble">📌</span> งานค้างที่ต้องส่ง ${pending.length} ชิ้น</div>
+        <p class="muted small" style="margin-top:0">งานเหล่านี้ยังได้ 0 คะแนน เพราะยังไม่ได้ส่ง — ส่งแล้วคะแนนจะเพิ่มขึ้นนะ 💪</p>
+        ${pending.map(p => `
+          <div class="pend-item">
+            <span class="pi-ic">${iconFor(p.subject)}</span>
+            <div class="pi-body">
+              <div><b>${esc(p.item ? p.item + ' › ' + p.title : p.title)}</b> <span class="muted small">· ${esc(p.subject)} · เต็ม ${fmt(p.max)}</span></div>
+              ${p.note ? `<div class="pi-note">📝 ${esc(p.note)}</div>` : '<div class="muted small">สอบถามวิธีส่งงานกับคุณครูได้เลย</div>'}
+            </div>
+          </div>`).join('')}
+      </div>`;
+    }
 
     if (!groups.length) {
       html += `<div class="card empty" style="margin-top:28px"><div class="big">📭</div><h3>ยังไม่มีรายการคะแนน</h3><p class="muted">คุณครูยังไม่ได้เพิ่มคะแนนสำหรับห้องของเรา รอสักนิดนะ</p></div>`;
@@ -111,22 +130,35 @@
           <div class="tot"><b>${done.length ? fmt(s) : '–'}</b><div class="small">จาก ${fmt(done.length === g.items.length ? mx : fullMax)}</div></div>
         </header>
         <div class="subject-body">
-          ${g.items.map(rowHtml).join('')}
+          ${g.items.map(rowHtml).join('') || '<p class="muted small" style="margin:10px 0">ยังไม่มีคะแนนในวิชานี้</p>'}
         </div>
       </article>`;
   }
 
+  // 1 คะแนนย่อย = 1 บรรทัด: ชื่อ | หลอดคะแนน | คะแนน (แบบหลายชิ้นงาน กดดูวิธีคิดได้)
   function rowHtml(it) {
+    const multi = it.method && it.method !== 'direct' && (it.tasks || []).length;
+    const zeroTasks = multi ? it.tasks.filter(t => t.score === 0).length : 0;
+    const badge = it.score === 0 && !multi ? ' <span class="miss">❗ ค้างส่ง</span>'
+      : zeroTasks ? ` <span class="miss">❗ ค้าง ${zeroTasks} ชิ้น</span>` : '';
+    const title = `<span class="t">${esc(it.title)}${badge}${multi ? ' <span class="calc-hint">🧮 วิธีคิด</span>' : ''}</span>`;
+    let line;
     if (it.score === null) {
-      return `<div class="score-row wait"><div class="top"><span class="t">${esc(it.title)}</span><span class="v">⏳ รอคะแนน <small>(เต็ม ${fmt(it.max_score)})</small></span></div><div class="bar"><i data-w="0"></i></div></div>`;
+      line = `${title}<div class="bar"><i data-w="0"></i></div><span class="v">⏳ รอคะแนน <small>/ ${fmt(it.max_score)}</small></span>`;
+    } else {
+      const p = it.max_score ? Math.max(0, Math.min(100, (it.score / it.max_score) * 100)) : 0;
+      line = `${title}<div class="bar"><i class="lvl-${mood(p).cls}" data-w="${p.toFixed(1)}"></i></div><span class="v">${fmt(it.score)} <small>/ ${fmt(it.max_score)}</small></span>`;
     }
-    const p = it.max_score ? Math.max(0, Math.min(100, (it.score / it.max_score) * 100)) : 0;
+    if (!multi) return `<div class="score-row ${it.score === null ? 'wait' : ''}">${line}</div>`;
     return `
-      <div class="score-row">
-        <div class="top"><span class="t">${esc(it.title)}</span><span class="v">${fmt(it.score)} <small>/ ${fmt(it.max_score)}</small></span></div>
-        <div class="bar"><i class="lvl-${mood(p).cls}" data-w="${p.toFixed(1)}"></i></div>
-        ${it.parts && it.parts.length ? `<div class="sub-parts">${it.parts.map(sp => `
-          <div class="sp"><span>${esc(sp.title)}</span><span>${sp.score === null ? '⏳ รอคะแนน' : `<b>${fmt(sp.score)}</b>`} / ${fmt(sp.max_score)}</span></div>`).join('')}</div>` : ''}
-      </div>`;
+      <details class="score-detail">
+        <summary class="score-row ${it.score === null ? 'wait' : ''}">${line}</summary>
+        <div class="calc-box">
+          <div class="calc-tasks">${it.tasks.map(t => `
+            <span class="ct ${t.score === 0 ? 'zero' : ''}">${esc(t.title)}
+              <b>${t.score === null ? '⏳' : t.score === 0 ? '0 ❗ไม่ส่ง' : fmt(t.score)}</b><small>/ ${fmt(t.max_score)}</small></span>`).join('')}</div>
+          <div class="calc-lines">${explainItem(it).map(l => `<div>${esc(l)}</div>`).join('')}</div>
+        </div>
+      </details>`;
   }
 })();

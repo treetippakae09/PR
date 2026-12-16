@@ -5,5 +5,5 @@
  */
 window.APP_CONFIG = {
   API_URL: '',
-  SCHOOL_NAME: 'โรงเรียนของเรา',
+  SCHOOL_NAME: 'ห้องเรียนครูใบเตย',
 };

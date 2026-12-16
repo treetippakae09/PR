@@ -93,3 +93,71 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.prepend(b);
   }
 });
+
+/* ---------- คะแนนที่คิดจากหลายชิ้นงาน (ต้องตรงกับ calcItem_ ใน Code.gs) ---------- */
+const METHOD_LABEL = {
+  direct: 'กรอกคะแนนตรง',
+  sum: 'รวมคะแนนทุกชิ้น',
+  avg: 'เฉลี่ยทุกชิ้น',
+  scale: 'รวมแล้วเทียบเป็นคะแนนเต็ม',
+};
+const r2 = v => Math.round(v * 100) / 100;
+
+// ts = { รหัสชิ้นงาน: คะแนน } → คะแนนของคะแนนย่อย (null = ยังไม่มีชิ้นไหนได้คะแนน)
+function calcItem(it, ts) {
+  const done = it.tasks.filter(t => ts[t.id] !== undefined && ts[t.id] !== null && ts[t.id] !== '');
+  if (!done.length) return null;
+  const sum = done.reduce((a, t) => a + Number(ts[t.id]), 0);
+  const maxSum = done.reduce((a, t) => a + t.max_score, 0);
+  let v;
+  if (it.method === 'sum') v = sum;
+  else if (it.method === 'avg') v = done.reduce((a, t) => a + Number(ts[t.id]) / t.max_score, 0) / done.length * it.max_score;
+  else v = maxSum ? sum / maxSum * it.max_score : 0;
+  return r2(v);
+}
+
+// อธิบายวิธีคิดแบบทั่วไป (ไม่มีคะแนน) เช่น "(ใบงาน 1 + ใบงาน 2) ÷ 2"
+function describeMethod(it) {
+  const names = it.tasks.map(t => t.title || '?');
+  const maxSum = it.tasks.reduce((a, t) => a + (Number(t.max_score) || 0), 0);
+  if (it.method === 'sum') return `${names.join(' + ')} (เต็ม ${fmt(maxSum)})`;
+  if (it.method === 'avg') {
+    const same = it.tasks.every(t => Number(t.max_score) === Number(it.max_score));
+    return same ? `(${names.join(' + ')}) ÷ ${names.length}` : `เฉลี่ยร้อยละของ ${names.length} ชิ้น แล้วเทียบเป็นเต็ม ${fmt(it.max_score)}`;
+  }
+  if (it.method === 'scale') return `(${names.join(' + ')}) ÷ ${fmt(maxSum)} × ${fmt(it.max_score)}`;
+  return '';
+}
+
+// แสดงวิธีคิดพร้อมตัวเลขจริงของนักเรียน → [บรรทัด, ...]
+function explainItem(it) {
+  const done = it.tasks.filter(t => t.score !== null && t.score !== undefined);
+  if (!done.length) return ['ยังไม่มีชิ้นงานที่ได้คะแนน'];
+  const nums = done.map(t => fmt(t.score));
+  const sum = r2(done.reduce((a, t) => a + t.score, 0));
+  const maxSum = done.reduce((a, t) => a + t.max_score, 0);
+  const ts = {};
+  done.forEach(t => { ts[t.id] = t.score; });
+  const result = calcItem(it, ts);
+  const lines = [];
+  if (it.method === 'sum') {
+    lines.push(`รวมคะแนนทุกชิ้น: ${nums.join(' + ')} = ${fmt(result)}`);
+  } else if (it.method === 'scale') {
+    lines.push(`รวมคะแนนทุกชิ้น: ${nums.join(' + ')} = ${fmt(sum)} จากเต็ม ${fmt(maxSum)}`);
+    lines.push(`เทียบเป็นเต็ม ${fmt(it.max_score)}: ${fmt(sum)} ÷ ${fmt(maxSum)} × ${fmt(it.max_score)} = ${fmt(result)}`);
+  } else {
+    const m = done[0].max_score;
+    const same = done.every(t => t.max_score === m);
+    if (same) {
+      const avg = r2(sum / done.length);
+      lines.push(`เฉลี่ย: (${nums.join(' + ')}) ÷ ${done.length} = ${fmt(avg)}${m !== it.max_score ? ` จากเต็ม ${fmt(m)}` : ''}`);
+      if (m !== it.max_score) lines.push(`เทียบเป็นเต็ม ${fmt(it.max_score)}: ${fmt(avg)} ÷ ${fmt(m)} × ${fmt(it.max_score)} = ${fmt(result)}`);
+    } else {
+      lines.push(`เฉลี่ยร้อยละ: (${done.map(t => `${fmt(t.score)}/${fmt(t.max_score)}`).join(' + ')}) ÷ ${done.length} × ${fmt(it.max_score)} = ${fmt(result)}`);
+    }
+  }
+  const waiting = it.tasks.length - done.length;
+  if (waiting) lines.push(`* ยังไม่นับอีก ${waiting} ชิ้นที่ครูยังไม่ได้ให้คะแนน`);
+  if (done.some(t => t.score === 0)) lines.push('* ชิ้นที่ได้ 0 คือยังไม่ส่ง — ส่งงานแล้วคะแนนจะเพิ่มขึ้น 💪');
+  return lines;
+}
