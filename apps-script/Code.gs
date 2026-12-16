@@ -18,8 +18,10 @@ const TOKEN_SECONDS = 6 * 60 * 60;      // เข้าสู่ระบบค�
 // โครงสร้างชีต: text = เลขคอลัมน์ที่บังคับเป็นข้อความ (กันเลข 0 นำหน้าหาย)
 const SCHEMA = {
   Students:    { cols: ['student_id', 'name', 'grade', 'room', 'no'], text: [1, 2, 3, 4, 5] },
-  Assessments: { cols: ['id', 'subject', 'title', 'max_score', 'classes', 'created_at'], text: [1, 2, 3, 5] },
-  Scores:      { cols: ['student_id', 'assessment_id', 'score', 'updated_at'], text: [1, 2] },
+  // parts = รายการย่อย (JSON) เช่น [{"id":"p1","title":"ข้อเขียน","max_score":10}] — เว้นว่างได้ถ้าไม่มีรายการย่อย
+  Assessments: { cols: ['id', 'subject', 'title', 'max_score', 'classes', 'created_at', 'parts'], text: [1, 2, 3, 5, 7] },
+  // part_scores = คะแนนรายการย่อย (JSON) เช่น {"p1":8,"p2":4} — score คือผลรวม
+  Scores:      { cols: ['student_id', 'assessment_id', 'score', 'updated_at', 'part_scores'], text: [1, 2, 5] },
 };
 
 /** เรียกครั้งแรกครั้งเดียว: สร้างชีตและตั้งรหัสครูเริ่มต้น */
@@ -89,15 +91,23 @@ function lookup_(studentId) {
   if (!st) throw new Error('ไม่พบรหัสประจำตัวนี้ ลองตรวจสอบอีกครั้งนะ');
 
   const myClass = classKey_(st.grade, st.room);
-  const myScores = {};
-  rows_('Scores').forEach(r => { if (r.student_id === sid) myScores[r.assessment_id] = num_(r.score); });
+  const myScores = {}, myParts = {};
+  rows_('Scores').forEach(r => {
+    if (r.student_id !== sid) return;
+    myScores[r.assessment_id] = num_(r.score);
+    myParts[r.assessment_id] = parseJson_(r.part_scores, {});
+  });
 
   const items = assessments_()
     .filter(a => a.classes.indexOf(myClass) !== -1)
-    .map(a => ({
-      id: a.id, subject: a.subject, title: a.title, max_score: a.max_score,
-      score: myScores.hasOwnProperty(a.id) ? myScores[a.id] : null,
-    }));
+    .map(a => {
+      const ps = myParts[a.id] || {};
+      return {
+        id: a.id, subject: a.subject, title: a.title, max_score: a.max_score,
+        score: myScores.hasOwnProperty(a.id) ? myScores[a.id] : null,
+        parts: a.parts.map(p => ({ title: p.title, max_score: p.max_score, score: ps.hasOwnProperty(p.id) ? Number(ps[p.id]) : null })),
+      };
+    });
   return { student: st, items: items };
 }
 
@@ -171,14 +181,28 @@ function deleteStudent_(studentId) {
 
 /***** ครู: รายการคะแนน (เช่น สอบกลางภาค, งานชิ้นที่ 1) *****/
 function assessments_() {
-  return rows_('Assessments').filter(a => a.id).map(a => ({
-    id: a.id,
-    subject: a.subject,
-    title: a.title,
-    max_score: num_(a.max_score) || 0,
-    classes: String(a.classes || '').split(',').map(x => x.trim()).filter(Boolean),
-    created_at: a.created_at ? new Date(a.created_at).toISOString() : '',
-  }));
+  return rows_('Assessments').filter(a => a.id).map(a => {
+    const parts = (parseJson_(a.parts, []) || []).filter(p => p && p.id).map(p => ({
+      id: String(p.id), title: clean_(p.title), max_score: Number(p.max_score) || 0,
+    }));
+    return {
+      id: a.id,
+      subject: a.subject,
+      title: a.title,
+      max_score: parts.length ? round2_(parts.reduce((s, p) => s + p.max_score, 0)) : (num_(a.max_score) || 0),
+      classes: String(a.classes || '').split(',').map(x => x.trim()).filter(Boolean),
+      created_at: a.created_at ? new Date(a.created_at).toISOString() : '',
+      parts: parts,
+    };
+  });
+}
+
+// แปลงรายการคะแนนเป็นแถวสำหรับเขียนลงชีต
+function asmRow_(x) {
+  return Object.assign({}, x, {
+    classes: x.classes.join(','),
+    parts: x.parts && x.parts.length ? JSON.stringify(x.parts) : '',
+  });
 }
 
 function saveAssessment_(input) {
@@ -189,7 +213,17 @@ function saveAssessment_(input) {
     title: clean_(input.title),
     max_score: num_(input.max_score),
     classes: (Array.isArray(input.classes) ? input.classes : []).map(clean_).filter(Boolean),
+    parts: (Array.isArray(input.parts) ? input.parts : []).map(p => ({
+      id: clean_(p && p.id) || newId_('p'),
+      title: clean_(p && p.title),
+      max_score: num_(p && p.max_score),
+    })),
   };
+  a.parts.forEach((p, i) => {
+    if (!p.title) throw new Error('รายการย่อยที่ ' + (i + 1) + ' ยังไม่มีชื่อ');
+    if (!(p.max_score > 0)) throw new Error('คะแนนเต็มของรายการย่อย "' + p.title + '" ต้องมากกว่า 0');
+  });
+  if (a.parts.length) a.max_score = round2_(a.parts.reduce((s, p) => s + p.max_score, 0));
   if (!a.subject) throw new Error('กรุณาระบุชื่อวิชา');
   if (!a.title) throw new Error('กรุณาระบุชื่อรายการคะแนน');
   if (!(a.max_score > 0)) throw new Error('คะแนนเต็มต้องมากกว่า 0');
@@ -201,18 +235,40 @@ function saveAssessment_(input) {
     a.created_at = all[i].created_at;
     all[i] = a;
   } else {
-    a.id = 'A' + new Date().getTime().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    a.id = newId_('A');
     a.created_at = new Date().toISOString();
     all.push(a);
   }
-  writeAll_('Assessments', all.map(x => Object.assign({}, x, { classes: x.classes.join(',') })));
+  writeAll_('Assessments', all.map(asmRow_));
+  if (i >= 0) recomputeScores_(a);
   return { assessments: assessments_(), id: a.id };
+}
+
+// หลังแก้รายการย่อย: ตัดคะแนนของรายการย่อยที่ถูกลบออก แล้วคำนวณผลรวมใหม่
+function recomputeScores_(a) {
+  if (!a.parts.length) return;
+  const ids = {};
+  a.parts.forEach(p => { ids[p.id] = true; });
+  let changed = false;
+  const out = [];
+  rows_('Scores').forEach(r => {
+    const ps = r.assessment_id === a.id ? parseJson_(r.part_scores, null) : null;
+    if (!ps) { out.push(r); return; }
+    const kept = {};
+    Object.keys(ps).forEach(k => { if (ids[k]) kept[k] = Number(ps[k]); });
+    const keys = Object.keys(kept);
+    changed = true;
+    if (!keys.length) return;
+    r.part_scores = JSON.stringify(kept);
+    r.score = round2_(keys.reduce((s, k) => s + kept[k], 0));
+    out.push(r);
+  });
+  if (changed) writeAll_('Scores', out);
 }
 
 function deleteAssessment_(id) {
   const aid = clean_(id);
-  writeAll_('Assessments', assessments_().filter(a => a.id !== aid)
-    .map(x => Object.assign({}, x, { classes: x.classes.join(',') })));
+  writeAll_('Assessments', assessments_().filter(a => a.id !== aid).map(asmRow_));
   writeAll_('Scores', rows_('Scores').filter(r => r.assessment_id !== aid));
   return { assessments: assessments_() };
 }
@@ -220,9 +276,14 @@ function deleteAssessment_(id) {
 /***** ครู: กรอกคะแนน *****/
 function getScores_(assessmentId) {
   const aid = clean_(assessmentId);
-  const map = {};
-  rows_('Scores').forEach(r => { if (r.assessment_id === aid) map[r.student_id] = num_(r.score); });
-  return { scores: map };
+  const map = {}, parts = {};
+  rows_('Scores').forEach(r => {
+    if (r.assessment_id !== aid) return;
+    map[r.student_id] = num_(r.score);
+    const ps = parseJson_(r.part_scores, null);
+    if (ps) parts[r.student_id] = ps;
+  });
+  return { scores: map, parts: parts };
 }
 
 function saveScores_(assessmentId, scores) {
@@ -238,20 +299,50 @@ function saveScores_(assessmentId, scores) {
   const remove = {};
   let saved = 0;
 
+  const put = (key, row) => {
+    if (index.hasOwnProperty(key)) { all[index[key]] = row; delete remove[index[key]]; }
+    else { index[key] = all.length; all.push(row); }
+    saved++;
+  };
+  const drop = key => { if (index.hasOwnProperty(key)) remove[index[key]] = true; };
+
   scores.forEach(item => {
     const sid = clean_(item.studentId);
     if (!sid) return;
     const key = sid + '|' + aid;
-    const blank = item.score === '' || item.score === null || item.score === undefined;
-    if (blank) { if (index.hasOwnProperty(key)) remove[index[key]] = true; return; }
+
+    if (a.parts.length) {
+      // มีรายการย่อย: รวมกับคะแนนเดิม (ส่งเฉพาะรายการย่อยที่ต้องการเปลี่ยน ส่ง '' เพื่อลบ)
+      const prev = index.hasOwnProperty(key) ? (parseJson_(all[index[key]].part_scores, {}) || {}) : {};
+      const merged = {};
+      a.parts.forEach(p => { if (prev.hasOwnProperty(p.id)) merged[p.id] = Number(prev[p.id]); });
+      const input = item.parts || {};
+      a.parts.forEach(p => {
+        if (!input.hasOwnProperty(p.id)) return;
+        const v = input[p.id];
+        if (blank_(v)) { delete merged[p.id]; return; }
+        const n = num_(v);
+        if (isNaN(n) || n < 0 || n > p.max_score) {
+          throw new Error('คะแนน "' + p.title + '" ของรหัส ' + sid + ' ต้องอยู่ระหว่าง 0 ถึง ' + p.max_score);
+        }
+        merged[p.id] = n;
+      });
+      const keys = Object.keys(merged);
+      if (!keys.length) { drop(key); return; }
+      put(key, {
+        student_id: sid, assessment_id: aid, updated_at: now,
+        score: round2_(keys.reduce((s, k) => s + merged[k], 0)),
+        part_scores: JSON.stringify(merged),
+      });
+      return;
+    }
+
+    if (blank_(item.score)) { drop(key); return; }
     const sc = num_(item.score);
     if (isNaN(sc) || sc < 0 || sc > a.max_score) {
       throw new Error('คะแนนของรหัส ' + sid + ' ต้องอยู่ระหว่าง 0 ถึง ' + a.max_score);
     }
-    const row = { student_id: sid, assessment_id: aid, score: sc, updated_at: now };
-    if (index.hasOwnProperty(key)) all[index[key]] = row;
-    else { index[key] = all.length; all.push(row); }
-    saved++;
+    put(key, { student_id: sid, assessment_id: aid, score: sc, updated_at: now, part_scores: '' });
   });
 
   writeAll_('Scores', all.filter((_, i) => !remove[i]));
@@ -259,16 +350,24 @@ function saveScores_(assessmentId, scores) {
 }
 
 /***** ตัวช่วยจัดการชีต *****/
+const SHEET_CACHE_ = {};
 function sheet_(name) {
+  if (SHEET_CACHE_[name]) return SHEET_CACHE_[name];
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const cols = SCHEMA[name].cols;
   let sh = ss.getSheetByName(name);
   if (!sh) {
     sh = ss.insertSheet(name);
-    const cols = SCHEMA[name].cols;
-    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#ffe58a');
     sh.setFrozenRows(1);
+  }
+  // สร้าง/อัปเดตหัวตาราง (รองรับชีตเวอร์ชันเก่าที่ยังไม่มีคอลัมน์ใหม่)
+  const head = sh.getRange(1, 1, 1, cols.length).getValues()[0].map(String);
+  if (head.join('|') !== cols.join('|')) {
+    if (sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#c8d2ff');
     SCHEMA[name].text.forEach(c => sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@'));
   }
+  SHEET_CACHE_[name] = sh;
   return sh;
 }
 
@@ -308,3 +407,10 @@ function withLock_(fn) {
 function classKey_(grade, room) { return clean_(grade) + '/' + clean_(room); }
 function clean_(v) { return v === null || v === undefined ? '' : String(v).trim(); }
 function num_(v) { return v === '' || v === null || v === undefined ? NaN : Number(v); }
+function blank_(v) { return v === '' || v === null || v === undefined; }
+function round2_(n) { return Math.round(n * 100) / 100; }
+function newId_(prefix) { return prefix + new Date().getTime().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+function parseJson_(v, fallback) {
+  if (v === '' || v === null || v === undefined) return fallback;
+  try { return JSON.parse(v); } catch (e) { return fallback; }
+}

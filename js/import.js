@@ -177,10 +177,30 @@
    * ===================================================== */
   const SC = { wb: null, det: null, cols: [] };
 
+  // จับคู่หัวคอลัมน์กับรายการคะแนน → คืนค่า "รหัสรายการ" หรือ "รหัสรายการ|รหัสรายการย่อย"
+  // รูปแบบหัวคอลัมน์: "วิชา - ชื่องาน (เต็ม)" หรือ "วิชา - ชื่องาน > รายการย่อย (เต็ม)"
   function matchAssessment(header) {
     const base = header.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
-    return S.assessments.find(a => `${a.subject} - ${a.title}`.toLowerCase() === base) ||
-      S.assessments.find(a => a.title.toLowerCase() === base);
+    const gt = base.lastIndexOf('>');
+    const asmPart = gt > 0 ? base.slice(0, gt).trim() : base;
+    const partName = gt > 0 ? base.slice(gt + 1).trim() : '';
+    const find = name => S.assessments.find(a => `${a.subject} - ${a.title}`.toLowerCase() === name) ||
+      S.assessments.find(a => a.title.toLowerCase() === name);
+    const a = find(asmPart);
+    if (!a) return null;
+    const parts = a.parts || [];
+    if (partName) {
+      const p = parts.find(x => x.title.toLowerCase() === partName);
+      return p ? `${a.id}|${p.id}` : null;
+    }
+    return parts.length ? null : a.id; // รายการที่มีรายการย่อย ต้องนำเข้าทีละรายการย่อย
+  }
+
+  function resolveTarget(value) {
+    const [aid, pid] = value.split('|');
+    const asm = S.assessments.find(a => a.id === aid);
+    const part = pid && asm ? (asm.parts || []).find(p => p.id === pid) : null;
+    return { asm, part };
   }
 
   function guessNew(header, maxVal) {
@@ -227,7 +247,9 @@
     const groups = {};
     S.assessments.forEach(a => (groups[a.subject] = groups[a.subject] || []).push(a));
     const asmOptions = Object.keys(groups).map(sub =>
-      `<optgroup label="${esc(sub)}">${groups[sub].map(a => `<option value="${esc(a.id)}">${esc(a.title)} (เต็ม ${fmt(a.max_score)})</option>`).join('')}</optgroup>`).join('');
+      `<optgroup label="${esc(sub)}">${groups[sub].map(a => (a.parts && a.parts.length)
+        ? a.parts.map(p => `<option value="${esc(a.id)}|${esc(p.id)}">${esc(a.title)} › ${esc(p.title)} (เต็ม ${fmt(p.max_score)})</option>`).join('')
+        : `<option value="${esc(a.id)}">${esc(a.title)} (เต็ม ${fmt(a.max_score)})</option>`).join('')}</optgroup>`).join('');
 
     box.innerHTML = `
       <div class="chips" style="margin:16px 0 10px">
@@ -267,7 +289,7 @@
 
     $$('.map-row', box).forEach((row, i) => {
       const match = matchAssessment(SC.cols[i].h);
-      if (match) $('.map-sel', row).value = match.id;
+      if (match) $('.map-sel', row).value = match;
       $('.map-sel', row).addEventListener('change', e => $('.new-fields', row).classList.toggle('hidden', e.target.value !== '__new'));
     });
     $('#impScoresClear').addEventListener('click', clearScores);
@@ -305,30 +327,36 @@
       const classes = [...new Set(entries.map(x => { const s = known.get(x.sid); return classKey(s.grade, s.room); }))];
       if (!entries.length) { report.push(`⚪ ${job.col.h}: ไม่มีคะแนนของนักเรียนที่อยู่ในระบบ (ข้าม)`); continue; }
 
-      let asm;
+      let asm, part = null;
       let note = '';
       if (job.newAsm) {
-        const r = await T.call('saveAssessment', { assessment: Object.assign({ classes }, job.newAsm) });
+        const r = await T.call('saveAssessment', { assessment: Object.assign({ classes, parts: [] }, job.newAsm) });
         S.assessments = r.assessments;
         asm = S.assessments.find(a => a.id === r.id);
         note = ' (สร้างรายการใหม่)';
       } else {
-        asm = S.assessments.find(a => a.id === job.assessmentId);
+        ({ asm, part } = resolveTarget(job.assessmentId));
+        if (!asm) throw new Error(`ไม่พบรายการคะแนนของคอลัมน์ "${job.col.h}"`);
         const missing = classes.filter(c => !asm.classes.includes(c));
         if (missing.length) {
           const r = await T.call('saveAssessment', { assessment: Object.assign({}, asm, { classes: asm.classes.concat(missing) }) });
           S.assessments = r.assessments;
-          asm = S.assessments.find(a => a.id === job.assessmentId);
+          ({ asm, part } = resolveTarget(job.assessmentId));
           note = ` (เพิ่มห้อง ${missing.join(', ')} ให้รายการนี้)`;
         }
       }
 
-      const valid = entries.filter(x => { const n = toNum(x.v); return n >= 0 && n <= asm.max_score; });
+      const max = part ? part.max_score : asm.max_score;
+      const valid = entries.filter(x => { const n = toNum(x.v); return n >= 0 && n <= max; });
       const over = entries.length - valid.length;
       if (valid.length) {
-        await T.call('saveScores', { assessmentId: asm.id, scores: valid.map(x => ({ studentId: x.sid, score: toNum(x.v) })) });
+        await T.call('saveScores', {
+          assessmentId: asm.id,
+          scores: valid.map(x => part ? { studentId: x.sid, parts: { [part.id]: toNum(x.v) } } : { studentId: x.sid, score: toNum(x.v) }),
+        });
       }
-      report.push(`✅ ${asm.subject} · ${asm.title}: บันทึก ${valid.length} คน${over ? ` · ข้าม ${over} คน (คะแนนเกิน ${fmt(asm.max_score)} หรือติดลบ)` : ''}${note}`);
+      const name = `${asm.subject} · ${asm.title}${part ? ' › ' + part.title : ''}`;
+      report.push(`✅ ${name}: บันทึก ${valid.length} คน${over ? ` · ข้าม ${over} คน (คะแนนเกิน ${fmt(max)} หรือติดลบ)` : ''}${note}`);
     }
 
     T.renderAll();
@@ -365,10 +393,22 @@
       const students = S.students.filter(s => classKey(s.grade, s.room) === cls)
         .sort((a, b) => (Number(a.no) || 9999) - (Number(b.no) || 9999) || a.student_id.localeCompare(b.student_id));
       const asms = S.assessments.filter(a => a.classes.includes(cls));
-      const scoreMaps = await Promise.all(asms.map(a => T.call('getScores', { assessmentId: a.id }).then(r => r.scores)));
-      const header = ['เลขที่', 'รหัสประจำตัว', 'ชื่อ-สกุล'].concat(asms.map(a => `${a.subject} - ${a.title} (${fmt(a.max_score)})`));
-      const aoa = [header].concat(students.map(s => [s.no, s.student_id, s.name].concat(
-        scoreMaps.map(m => (Object.prototype.hasOwnProperty.call(m, s.student_id) ? m[s.student_id] : '')))));
+      const results = await Promise.all(asms.map(a => T.call('getScores', { assessmentId: a.id })));
+      // 1 คอลัมน์ต่อรายการคะแนน หรือ 1 คอลัมน์ต่อรายการย่อย
+      const cols = [];
+      asms.forEach((a, k) => {
+        const r = results[k];
+        if (a.parts && a.parts.length) {
+          a.parts.forEach(p => cols.push({
+            h: `${a.subject} - ${a.title} > ${p.title} (${fmt(p.max_score)})`,
+            get: sid => ((r.parts || {})[sid] || {})[p.id] ?? '',
+          }));
+        } else {
+          cols.push({ h: `${a.subject} - ${a.title} (${fmt(a.max_score)})`, get: sid => (r.scores || {})[sid] ?? '' });
+        }
+      });
+      const header = ['เลขที่', 'รหัสประจำตัว', 'ชื่อ-สกุล'].concat(cols.map(c => c.h));
+      const aoa = [header].concat(students.map(s => [s.no, s.student_id, s.name].concat(cols.map(c => c.get(s.student_id)))));
       if (!asms.length) header.push('ชื่องานใหม่ (10)');
       download(aoa, `คะแนน-${cls.replace(/\//g, '-')}.xlsx`, [8, 16, 30].concat(header.slice(3).map(h => Math.max(14, h.length + 2))));
       toast('ดาวน์โหลดแม่แบบแล้ว ✏️ กรอกคะแนนแล้วนำกลับมาอัปโหลดได้เลย');

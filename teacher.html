@@ -68,7 +68,12 @@
             <div class="grid-form">
               <div class="field"><label for="asmSubject">วิชา</label><input id="asmSubject" class="input" list="subjectList" placeholder="เช่น คณิตศาสตร์" required></div>
               <div class="field"><label for="asmTitle">ชื่อรายการ</label><input id="asmTitle" class="input" placeholder="เช่น สอบกลางภาค" required></div>
-              <div class="field"><label for="asmMax">คะแนนเต็ม</label><input id="asmMax" class="input" type="number" min="0.01" step="any" placeholder="เช่น 20" required></div>
+              <div class="field"><label for="asmMax">คะแนนเต็ม <span id="asmMaxHint" class="muted small"></span></label><input id="asmMax" class="input" type="number" min="0.01" step="any" placeholder="เช่น 20" required></div>
+            </div>
+            <div class="field parts-box" style="margin-top:14px">
+              <label>🧩 รายการย่อย <span class="muted small">(ไม่บังคับ — เช่น สอบกลางภาค แบ่งเป็น ปรนัย / อัตนัย · ถ้ามี คะแนนเต็มจะรวมให้อัตโนมัติ)</span></label>
+              <div id="asmParts"></div>
+              <div><button type="button" class="btn sm white" id="addPart">➕ เพิ่มรายการย่อย</button></div>
             </div>
             <div class="field" style="margin-top:14px">
               <label>ใช้กับห้องเรียน (เลือกได้หลายห้อง/หลายชั้น)</label>
@@ -150,7 +155,7 @@
         <div class="card">
           <div class="card-title"><span class="bubble">📊</span> นำเข้าคะแนนจาก Excel</div>
           <p class="muted small" style="margin-top:0">ไฟล์ต้องมีคอลัมน์ <code>รหัสประจำตัว</code> และคอลัมน์คะแนนอย่างน้อย 1 คอลัมน์ (1 คอลัมน์ = 1 รายการคะแนน)
-            · ใส่คะแนนเต็มไว้ในหัวคอลัมน์ได้ เช่น <code>สอบกลางภาค (30)</code> · ช่องที่ว่างจะไม่ไปลบคะแนนเดิม</p>
+            · ใส่คะแนนเต็มไว้ในหัวคอลัมน์ได้ เช่น <code>สอบกลางภาค (30)</code> · รายการย่อยใช้ <code>สอบกลางภาค &gt; ปรนัย (20)</code> · ช่องที่ว่างจะไม่ไปลบคะแนนเดิม</p>
           <div class="row">
             <select id="tplClass" class="input" style="width:auto"></select>
             <button class="btn white sm" id="tplScores" type="button">⬇️ ดาวน์โหลดแม่แบบคะแนนของห้องนี้</button>

@@ -125,6 +125,8 @@
       <div class="score-row">
         <div class="top"><span class="t">${esc(it.title)}</span><span class="v">${fmt(it.score)} <small>/ ${fmt(it.max_score)}</small></span></div>
         <div class="bar"><i class="lvl-${mood(p).cls}" data-w="${p.toFixed(1)}"></i></div>
+        ${it.parts && it.parts.length ? `<div class="sub-parts">${it.parts.map(sp => `
+          <div class="sp"><span>${esc(sp.title)}</span><span>${sp.score === null ? '⏳ รอคะแนน' : `<b>${fmt(sp.score)}</b>`} / ${fmt(sp.max_score)}</span></div>`).join('')}</div>` : ''}
       </div>`;
   }
 })();

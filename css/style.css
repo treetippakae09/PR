@@ -324,6 +324,22 @@ details.help { margin-top: 10px; border-top: 2px dashed var(--c200); padding-top
 details.help summary { cursor: pointer; font-weight: 700; color: var(--c700); }
 
 
+/* ----- รายการย่อย ----- */
+.parts-box { background: var(--c50); border: 2.5px dashed var(--c200); border-radius: 16px; padding: 12px 14px; }
+#asmParts { display: flex; flex-direction: column; gap: 8px; }
+#asmParts:not(:empty) { margin: 4px 0 6px; }
+.part-row { display: grid; grid-template-columns: 30px 1fr 110px auto; gap: 8px; align-items: center; }
+.part-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c600); color: #fff; font-weight: 700; font-size: .85rem; border: 2.5px solid var(--ink); }
+.input.locked { background: var(--c100); color: var(--c700); font-weight: 700; }
+.part-list { list-style: none; margin: 8px 0 0; padding: 8px 12px; background: var(--c50); border-radius: 12px; font-size: .88rem; }
+.part-list li { display: flex; justify-content: space-between; gap: 8px; }
+.part-list li + li { border-top: 1.5px dashed var(--c200); }
+.th-sub { font-family: 'Mali'; font-size: .75rem; font-weight: 600; color: var(--ink-soft); }
+.total-cell { font-family: 'Mitr'; font-weight: 700; font-size: 1.1rem; color: var(--c700); background: var(--c50); }
+.sub-parts { margin: 6px 0 0 4px; padding-left: 12px; border-left: 3px solid var(--c200); display: flex; flex-direction: column; gap: 2px; }
+.sub-parts .sp { display: flex; justify-content: space-between; gap: 8px; font-size: .86rem; color: var(--ink-soft); }
+.sub-parts .sp b { color: var(--ink); font-family: 'Mitr'; font-weight: 500; }
+
 /* ----- นำเข้า Excel ----- */
 .dropzone {
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
@@ -341,7 +357,7 @@ details.help summary { cursor: pointer; font-weight: 700; color: var(--c700); }
 .map-row .new-fields { grid-column: 1 / -1; background: var(--c50); border-radius: 12px; padding: 10px; }
 .chip.tag-new { background: var(--c600); color: #fff; }
 .chip.tag-bad { background: #fff; border-style: dashed; }
-@media (max-width: 640px) { .map-row { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .map-row { grid-template-columns: 1fr; } .part-row { grid-template-columns: 30px 1fr 80px auto; } }
 
 @media (max-width: 720px) {
   .summary-strip { grid-template-columns: repeat(2, 1fr); }

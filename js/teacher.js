@@ -272,16 +272,70 @@
     $('#asmFormTitle').textContent = 'สร้างรายการคะแนนใหม่';
     $('#asmCancel').classList.add('hidden');
     renderClassPicker([]);
+    setParts([]);
   }
   $('#asmCancel').addEventListener('click', resetAsmForm);
 
+  // ----- รายการย่อย (ไม่บังคับ) -----
+  function partRowHtml(p = {}) {
+    return `<div class="part-row" data-id="${esc(p.id || '')}">
+      <span class="part-no"></span>
+      <input class="input p-title" placeholder="ชื่อรายการย่อย เช่น ปรนัย" value="${esc(p.title || '')}">
+      <input class="input p-max" type="number" min="0.01" step="any" placeholder="เต็ม" value="${p.max_score ?? ''}">
+      <button type="button" class="btn sm white p-del" title="ลบรายการย่อย">✕</button>
+    </div>`;
+  }
+  function setParts(parts) {
+    $('#asmParts').innerHTML = parts.map(partRowHtml).join('');
+    syncParts();
+  }
+  function syncParts() {
+    const rows = $$('#asmParts .part-row');
+    rows.forEach((r, i) => { $('.part-no', r).textContent = i + 1; });
+    const max = $('#asmMax');
+    if (rows.length) {
+      const sum = rows.reduce((s, r) => s + (Number($('.p-max', r).value) || 0), 0);
+      max.value = sum ? fmt(sum) : '';
+      max.readOnly = true;
+      $('#asmMaxHint').textContent = '(รวมจากรายการย่อย)';
+    } else {
+      max.readOnly = false;
+      $('#asmMaxHint').textContent = '';
+    }
+    $('#asmMax').classList.toggle('locked', rows.length > 0);
+  }
+  $('#addPart').addEventListener('click', () => {
+    $('#asmParts').insertAdjacentHTML('beforeend', partRowHtml());
+    syncParts();
+    $$('#asmParts .p-title').pop().focus();
+  });
+  $('#asmParts').addEventListener('input', syncParts);
+  $('#asmParts').addEventListener('click', e => {
+    const d = e.target.closest('.p-del');
+    if (!d) return;
+    d.closest('.part-row').remove();
+    syncParts();
+  });
+
   $('#asmForm').addEventListener('submit', async e => {
     e.preventDefault();
+    const parts = $$('#asmParts .part-row').map(r => ({
+      id: r.dataset.id, title: $('.p-title', r).value.trim(), max_score: Number($('.p-max', r).value),
+    }));
+    const badPart = parts.findIndex(p => !p.title || !(p.max_score > 0));
+    if (badPart >= 0) return toast(`รายการย่อยที่ ${badPart + 1}: กรอกชื่อและคะแนนเต็มให้ครบ`, 'err');
     const a = {
       id: $('#asmId').value, subject: $('#asmSubject').value.trim(), title: $('#asmTitle').value.trim(),
-      max_score: Number($('#asmMax').value), classes: currentPickerSelection(),
+      max_score: parts.length ? parts.reduce((x, p) => x + p.max_score, 0) : Number($('#asmMax').value),
+      classes: currentPickerSelection(), parts,
     };
     if (!a.classes.length) return toast('เลือกห้องเรียนอย่างน้อย 1 ห้อง', 'err');
+    if (a.id) {
+      const old = S.assessments.find(x => x.id === a.id) || {};
+      const removed = (old.parts || []).filter(p => !parts.some(q => q.id === p.id));
+      if (removed.length && !confirm(`รายการย่อย ${removed.map(p => `"${p.title}"`).join(', ')} จะถูกลบ พร้อมคะแนนที่กรอกไว้\nต้องการบันทึกหรือไม่?`)) return;
+      if (!(old.parts || []).length && parts.length && !confirm('รายการนี้จะเปลี่ยนเป็นแบบมีรายการย่อย คะแนนรวมเดิมยังอยู่ แต่เมื่อกรอกคะแนนรายการย่อยของนักเรียนคนไหน คะแนนรวมของคนนั้นจะคำนวณใหม่จากรายการย่อย\nต้องการบันทึกหรือไม่?')) return;
+    }
     await busy($('#asmSave'), async () => {
       const r = await call('saveAssessment', { assessment: a });
       S.assessments = r.assessments;
@@ -306,7 +360,8 @@
         ${groups[sub].map(a => `
           <div class="card asm-card" style="border-top:12px solid ${colorFor(sub)}">
             <h3>${esc(a.title)}</h3>
-            <div class="muted small">คะแนนเต็ม <b>${fmt(a.max_score)}</b></div>
+            <div class="muted small">คะแนนเต็ม <b>${fmt(a.max_score)}</b>${a.parts && a.parts.length ? ` · 🧩 ${a.parts.length} รายการย่อย` : ''}</div>
+            ${a.parts && a.parts.length ? `<ul class="part-list">${a.parts.map(p => `<li><span>${esc(p.title)}</span><b>${fmt(p.max_score)}</b></li>`).join('')}</ul>` : ''}
             <div class="chips" style="margin-top:8px">${a.classes.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>
             <div class="row">
               <button class="btn sm pink" data-fill="${esc(a.id)}">✏️ กรอกคะแนน</button>
@@ -333,6 +388,7 @@
       const a = S.assessments.find(x => x.id === ed.dataset.aedit);
       $('#asmId').value = a.id; $('#asmSubject').value = a.subject; $('#asmTitle').value = a.title; $('#asmMax').value = a.max_score;
       renderClassPicker(a.classes);
+      setParts(a.parts || []);
       $('#asmFormTitle').textContent = 'แก้ไขรายการ: ' + a.title;
       $('#asmCancel').classList.remove('hidden');
       $('#asmForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -350,9 +406,9 @@
   });
 
   /* =====================================================
-   * แท็บ: กรอกคะแนน
+   * แท็บ: กรอกคะแนน (รองรับรายการย่อย)
    * ===================================================== */
-  const dirty = new Set();
+  const dirty = new Set(); // key = "รหัส|รหัสรายการย่อย" (รายการย่อยว่าง = ไม่มีรายการย่อย)
   const confirmLeave = () => !dirty.size || confirm('มีคะแนนที่ยังไม่ได้บันทึก ต้องการทิ้งการเปลี่ยนแปลงหรือไม่?');
   window.addEventListener('beforeunload', e => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -369,7 +425,7 @@
     const groups = {};
     S.assessments.forEach(a => (groups[a.subject] = groups[a.subject] || []).push(a));
     sel.innerHTML = '<option value="">— เลือกรายการคะแนน —</option>' + Object.keys(groups).map(sub =>
-      `<optgroup label="${esc(sub)}">${groups[sub].map(a => `<option value="${esc(a.id)}">${esc(a.title)} (เต็ม ${fmt(a.max_score)})</option>`).join('')}</optgroup>`).join('');
+      `<optgroup label="${esc(sub)}">${groups[sub].map(a => `<option value="${esc(a.id)}">${esc(a.title)} (เต็ม ${fmt(a.max_score)}${a.parts && a.parts.length ? ` · ${a.parts.length} รายการย่อย` : ''})</option>`).join('')}</optgroup>`).join('');
     if (S.assessments.some(a => a.id === cur)) sel.value = cur;
     onAsmChange(true);
   }
@@ -402,17 +458,19 @@
     loadScoreTable();
   }
 
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
+
   async function loadScoreTable() {
     const a = S.assessments.find(x => x.id === $('#scAsm').value);
     const cls = $('#scClass').value;
     lastAsm = $('#scAsm').value; lastClass = cls;
     if (!a || !cls) return;
     $('#scArea').innerHTML = '<p class="center"><span class="spin" style="display:inline-block;width:22px;height:22px;border:3px solid var(--ink);border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite"></span></p>';
-    let scores;
-    try { scores = (await call('getScores', { assessmentId: a.id })).scores; }
+    let res;
+    try { res = await call('getScores', { assessmentId: a.id }); }
     catch (err) { $('#scArea').innerHTML = `<div class="alert">${esc(err.message)}</div>`; return; }
     if ($('#scAsm').value !== a.id || $('#scClass').value !== cls) return; // เปลี่ยนตัวเลือกระหว่างโหลด
-    S.scores = scores;
+    const scores = res.scores || {}, partScores = res.parts || {};
     dirty.clear();
 
     const list = sortStudents(S.students.filter(s => classKey(s.grade, s.room) === cls));
@@ -420,22 +478,35 @@
       $('#scArea').innerHTML = `<div class="empty"><div class="big">🐣</div><p>ห้อง ${esc(cls)} ยังไม่มีนักเรียน</p></div>`;
       return;
     }
+    const parts = a.parts || [];
+    const cols = parts.length ? parts : [{ id: '', title: 'คะแนน', max_score: a.max_score }];
+    const head = parts.length
+      ? parts.map(p => `<th class="center">${esc(p.title)}<div class="th-sub">เต็ม ${fmt(p.max_score)}</div></th>`).join('') +
+        `<th class="center">รวม<div class="th-sub">เต็ม ${fmt(a.max_score)}</div></th>`
+      : `<th class="center">คะแนน<div class="th-sub">เต็ม ${fmt(a.max_score)}</div></th>`;
+
     $('#scArea').innerHTML = `
       <div class="row" style="margin-bottom:12px">
         <span class="chip" style="background:${colorFor(a.subject)}">${iconFor(a.subject)} ${esc(a.subject)}</span>
         <span class="chip">${esc(a.title)}</span>
         <span class="chip">เต็ม ${fmt(a.max_score)}</span>
+        ${parts.length ? `<span class="chip">🧩 ${parts.length} รายการย่อย</span>` : ''}
         <span class="chip">${esc(cls)}</span>
       </div>
-      <p class="muted small">💡 กด Enter เพื่อไปช่องถัดไป · วางคะแนนทั้งคอลัมน์จาก Excel ลงช่องแรกได้เลย · เว้นว่าง = ยังไม่มีคะแนน</p>
+      <p class="muted small">💡 กด Enter เพื่อลงไปช่องถัดไป · วางคะแนนทั้งคอลัมน์จาก Excel ลงช่องแรกได้เลย · เว้นว่าง = ยังไม่มีคะแนน${parts.length ? ' · คะแนนรวมคำนวณให้อัตโนมัติ' : ''}</p>
       <div class="table-wrap"><table>
-        <thead><tr><th class="num">เลขที่</th><th>รหัส</th><th>ชื่อ-สกุล</th><th class="center">คะแนน (เต็ม ${fmt(a.max_score)})</th></tr></thead>
+        <thead><tr><th class="num">เลขที่</th><th>รหัส</th><th>ชื่อ-สกุล</th>${head}</tr></thead>
         <tbody>${list.map(s => {
-          const v = Object.prototype.hasOwnProperty.call(scores, s.student_id) ? scores[s.student_id] : '';
+          const sid = s.student_id;
+          const cells = cols.map(c => {
+            const v = parts.length ? (has(partScores[sid], c.id) ? partScores[sid][c.id] : '') : (has(scores, sid) ? scores[sid] : '');
+            return `<td class="center"><input class="score-input" type="number" inputmode="decimal" step="any" min="0" max="${c.max_score}"
+              data-sid="${esc(sid)}" data-part="${esc(c.id)}" data-max="${c.max_score}" data-orig="${esc(v)}" value="${esc(v)}"
+              aria-label="${esc(c.title)} ของ ${esc(s.name)}"></td>`;
+          }).join('');
           return `<tr>
-            <td class="num">${esc(s.no)}</td><td>${esc(s.student_id)}</td><td>${esc(s.name)}</td>
-            <td class="center"><input class="score-input" type="number" inputmode="decimal" step="any" min="0" max="${a.max_score}"
-              data-sid="${esc(s.student_id)}" data-orig="${esc(v)}" value="${esc(v)}" aria-label="คะแนนของ ${esc(s.name)}"></td>
+            <td class="num">${esc(s.no)}</td><td>${esc(sid)}</td><td>${esc(s.name)}</td>${cells}
+            ${parts.length ? '<td class="center total-cell">-</td>' : ''}
           </tr>`;
         }).join('')}</tbody>
       </table></div>
@@ -444,42 +515,65 @@
         <span class="spacer"></span>
         <button class="btn mint" id="scSave">💾 บันทึกคะแนน</button>
       </div>`;
+    $$('#scArea tbody tr').forEach(updateTotal);
     updateStats(a);
   }
 
-  function validate(inp, a) {
+  const keyOf = inp => inp.dataset.sid + '|' + inp.dataset.part;
+
+  function validate(inp) {
     const v = inp.value.trim();
-    const bad = v !== '' && (isNaN(Number(v)) || Number(v) < 0 || Number(v) > a.max_score);
+    const max = Number(inp.dataset.max);
+    const bad = v !== '' && (isNaN(Number(v)) || Number(v) < 0 || Number(v) > max);
     inp.classList.toggle('bad', bad);
     const changed = v !== String(inp.dataset.orig);
     inp.classList.toggle('dirty', changed && !bad);
-    if (changed) dirty.add(inp.dataset.sid); else dirty.delete(inp.dataset.sid);
+    if (changed) dirty.add(keyOf(inp)); else dirty.delete(keyOf(inp));
     return !bad;
   }
 
+  function rowTotal(tr) {
+    const vals = $$('.score-input', tr).map(i => i.value.trim()).filter(v => v !== '' && !isNaN(Number(v))).map(Number);
+    return vals.length ? vals.reduce((x, y) => x + y, 0) : null;
+  }
+
+  function updateTotal(tr) {
+    const cell = $('.total-cell', tr);
+    if (!cell) return;
+    const t = rowTotal(tr);
+    cell.textContent = t === null ? '-' : fmt(t);
+  }
+
   function updateStats(a) {
-    const inputs = $$('#scArea .score-input');
-    const vals = inputs.map(i => i.value.trim()).filter(v => v !== '' && !isNaN(Number(v))).map(Number);
-    const avg = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : null;
+    const rows = $$('#scArea tbody tr');
+    const totals = rows.map(rowTotal).filter(t => t !== null);
+    const avg = totals.length ? totals.reduce((x, y) => x + y, 0) / totals.length : null;
     const el = $('#scStats');
-    if (el) el.innerHTML = `กรอกแล้ว <b>${vals.length}/${inputs.length}</b> คน · เฉลี่ย <b>${avg === null ? '-' : fmt(avg)}</b>/${fmt(a.max_score)}` +
-      (dirty.size ? ` · <b style="color:#c2410c">ยังไม่บันทึก ${dirty.size} รายการ</b>` : '');
+    if (el) el.innerHTML = `กรอกแล้ว <b>${totals.length}/${rows.length}</b> คน · เฉลี่ย <b>${avg === null ? '-' : fmt(avg)}</b>/${fmt(a.max_score)}` +
+      (dirty.size ? ` · <b style="color:var(--c700)">ยังไม่บันทึก ${dirty.size} ช่อง</b>` : '');
   }
 
   const curAsm = () => S.assessments.find(x => x.id === $('#scAsm').value);
+  const columnOf = inp => $$('#scArea .score-input').filter(i => i.dataset.part === inp.dataset.part);
 
   $('#scArea').addEventListener('input', e => {
     if (!e.target.classList.contains('score-input')) return;
-    const a = curAsm();
-    validate(e.target, a);
-    updateStats(a);
+    validate(e.target);
+    updateTotal(e.target.closest('tr'));
+    updateStats(curAsm());
   });
 
+  // Enter = ลงไปแถวถัดไปในคอลัมน์เดียวกัน (สุดคอลัมน์แล้วไปคอลัมน์ถัดไป)
   $('#scArea').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.target.classList.contains('score-input')) return;
     e.preventDefault();
-    const inputs = $$('#scArea .score-input');
-    const next = inputs[inputs.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+    const col = columnOf(e.target);
+    let next = col[col.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+    if (!next && !e.shiftKey) {
+      const partIds = [...new Set($$('#scArea .score-input').map(i => i.dataset.part))];
+      const nextPart = partIds[partIds.indexOf(e.target.dataset.part) + 1];
+      if (nextPart !== undefined) next = $$('#scArea .score-input').find(i => i.dataset.part === nextPart);
+    }
     if (next) { next.focus(); next.select(); } else $('#scSave').focus();
   });
 
@@ -490,21 +584,31 @@
     while (lines.length && lines[lines.length - 1] === '') lines.pop();
     if (lines.length < 2) return; // วางค่าเดียวตามปกติ
     e.preventDefault();
-    const a = curAsm();
-    const inputs = $$('#scArea .score-input');
-    let i = inputs.indexOf(e.target);
-    lines.forEach(v => { if (inputs[i]) { inputs[i].value = v; validate(inputs[i], a); i++; } });
-    updateStats(a);
-    toast(`วางคะแนน ${Math.min(lines.length, inputs.length)} ช่องแล้ว อย่าลืมกดบันทึก`);
+    const col = columnOf(e.target);
+    let i = col.indexOf(e.target);
+    let n = 0;
+    lines.forEach(v => { if (col[i]) { col[i].value = v; validate(col[i]); updateTotal(col[i].closest('tr')); i++; n++; } });
+    updateStats(curAsm());
+    toast(`วางคะแนน ${n} ช่องแล้ว อย่าลืมกดบันทึก`);
   });
 
   $('#scArea').addEventListener('click', async e => {
     if (!e.target.closest('#scSave')) return;
     const a = curAsm();
     const inputs = $$('#scArea .score-input');
-    if (!inputs.every(i => validate(i, a))) return toast(`มีคะแนนที่ไม่ถูกต้อง (ต้องอยู่ระหว่าง 0–${fmt(a.max_score)})`, 'err');
+    if (!inputs.map(validate).every(Boolean)) return toast('มีคะแนนที่ไม่ถูกต้อง (ช่องสีแดง) — ต้องไม่เกินคะแนนเต็มและไม่ติดลบ', 'err');
     if (!dirty.size) return toast('ไม่มีอะไรเปลี่ยนแปลง');
-    const changes = inputs.filter(i => dirty.has(i.dataset.sid)).map(i => ({ studentId: i.dataset.sid, score: i.value.trim() === '' ? '' : Number(i.value) }));
+    const val = i => (i.value.trim() === '' ? '' : Number(i.value));
+    const sids = [...new Set([...dirty].map(k => k.slice(0, k.lastIndexOf('|'))))];
+    const changes = sids.map(sid => {
+      const mine = inputs.filter(i => i.dataset.sid === sid);
+      if (a.parts && a.parts.length) {
+        const parts = {};
+        mine.forEach(i => { parts[i.dataset.part] = val(i); });
+        return { studentId: sid, parts };
+      }
+      return { studentId: sid, score: val(mine[0]) };
+    });
     await busy($('#scSave'), async () => {
       await call('saveScores', { assessmentId: a.id, scores: changes });
       inputs.forEach(i => { i.dataset.orig = i.value.trim(); i.classList.remove('dirty'); });
